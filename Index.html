@@ -1,127 +1,53 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HSL Color Grid Generator</title>
+    <title>4x4 Color Grid Gen</title>
     <style>
-        :root { --bg: #1e1e1e; --panel: #2d2d2d; --text: #e0e0e0; --accent: #4a9eff; }
-        body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; }
-        
-        .controls { background: var(--panel); padding: 20px; border-radius: 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; width: 100%; max-width: 900px; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
-        .control-group { display: flex; flex-direction: column; gap: 5px; }
-        label { font-size: 0.85rem; color: #aaa; }
-        input, select { background: #3d3d3d; border: 1px solid #555; color: white; padding: 5px; border-radius: 4px; }
-        
-        button { background: var(--accent); border: none; color: white; padding: 10px; border-radius: 4px; cursor: pointer; font-weight: bold; transition: opacity 0.2s; }
-        button:hover { opacity: 0.8; }
-        
-        .canvas-container { background: #111; padding: 10px; border-radius: 8px; overflow: auto; max-width: 100%; box-shadow: inset 0 0 10px #000; }
-        canvas { display: block; margin: 0 auto; }
+        body { background: #111; color: #eee; display: flex; flex-direction: column; align-items: center; font-family: sans-serif; }
+        .controls { background: #222; padding: 15px; border-radius: 8px; display: flex; flex-wrap: wrap; gap: 10px; margin: 20px; }
+        canvas { border: 1px solid #444; border-radius: 4px; }
+        input { background: #333; color: #fff; border: 1px solid #555; padding: 5px; width: 60px; }
     </style>
 </head>
 <body>
-
     <div class="controls">
-        <div class="control-group">
-            <label>Hue Divisions (Segments)</label>
-            <input type="number" id="hues" value="8" min="1">
-        </div>
-        <div class="control-group">
-            <label>Saturation Steps</label>
-            <input type="number" id="sats" value="5" min="1">
-        </div>
-        <div class="control-group">
-            <label>Block Width (px)</label>
-            <input type="number" id="width" value="40">
-        </div>
-        <div class="control-group">
-            <label>Block Height (px)</label>
-            <input type="number" id="height" value="200">
-        </div>
-        <div class="control-group">
-            <label>Margin (px)</label>
-            <input type="number" id="margin" value="4">
-        </div>
-        <div class="control-group">
-            <label>Shape</label>
-            <select id="shape">
-                <option value="rect">Rectangle</option>
-                <option value="circle">Circle / Pill</option>
-            </select>
-        </div>
-        <button onclick="generate()">Update Grid</button>
-        <button onclick="download()" style="background: #28a745;">Download PNG</button>
+        <label>Rows: <input type="number" id="rows" value="4"></label>
+        <label>Cols: <input type="number" id="cols" value="4"></label>
+        <label>Width: <input type="number" id="w" value="100"></label>
+        <label>Height: <input type="number" id="h" value="100"></label>
+        <button onclick="drawGrid()">Update</button>
     </div>
-
-    <div class="canvas-container">
-        <canvas id="colorCanvas"></canvas>
-    </div>
+    <canvas id="cvs"></canvas>
 
     <script>
-        const canvas = document.getElementById('colorCanvas');
-        const ctx = canvas.getContext('2d');
+        function drawGrid() {
+            const rows = parseInt(document.getElementById('rows').value);
+            const cols = parseInt(document.getElementById('cols').value);
+            const bW = parseInt(document.getElementById('w').value);
+            const bH = parseInt(document.getElementById('h').value);
+            const canvas = document.getElementById('cvs');
+            const ctx = canvas.getContext('2d');
 
-        function generate() {
-            const hDivs = parseInt(document.getElementById('hues').value);
-            const sSteps = parseInt(document.getElementById('sats').value);
-            const bW = parseInt(document.getElementById('width').value);
-            const bH = parseInt(document.getElementById('height').value);
-            const margin = parseInt(document.getElementById('margin').value);
-            const shape = document.getElementById('shape').value;
+            canvas.width = cols * bW;
+            canvas.height = rows * bH;
 
-            // Calculate Canvas size
-            canvas.width = (hDivs * sSteps) * (bW + margin) + margin;
-            canvas.height = bH + (margin * 2);
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    // Unique hue for each of the 16 gradients
+                    const hue = ((r * cols + c) / (rows * cols)) * 360;
+                    const startX = c * bW;
+                    const startY = r * bH;
 
-            // Clear background
-            ctx.fillStyle = '#1e1e1e';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            for (let h = 0; h < hDivs; h++) {
-                const hue = (h / hDivs) * 360;
-                
-                for (let s = 0; s < sSteps; s++) {
-                    const sat = ((s + 1) / sSteps) * 100;
-                    const x = ((h * sSteps) + s) * (bW + margin) + margin;
-                    const y = margin;
-
-                    if (shape === 'rect') {
-                        // Draw vertical gradient for rectangle
-                        for (let i = 0; i < bH; i++) {
-                            const light = (1 - (i / bH)) * 100; // 0 to 100
-                            ctx.fillStyle = `hsl(${hue}, ${sat}%, ${light}%)`;
-                            ctx.fillRect(x, y + i, bW, 1);
-                        }
-                    } else {
-                        // For circles/pills, we use a clipping path for the gradient
-                        ctx.save();
-                        ctx.beginPath();
-                        const radius = bW / 2;
-                        // Rounded Rect / Pill shape
-                        ctx.roundRect(x, y, bW, bH, bW);
-                        ctx.clip();
-                        
-                        for (let i = 0; i < bH; i++) {
-                            const light = (1 - (i / bH)) * 100;
-                            ctx.fillStyle = `hsl(${hue}, ${sat}%, ${light}%)`;
-                            ctx.fillRect(x, y + i, bW, 1);
-                        }
-                        ctx.restore();
+                    for (let y = 0; i < bH; i++) {
+                        // Ramping from 0% (black) to 100% (white)
+                        const light = (1 - (i / bH)) * 100;
+                        ctx.fillStyle = `hsl(${hue}, 100%, ${light}%)`;
+                        ctx.fillRect(startX, startY + i, bW, 1);
                     }
                 }
             }
         }
-
-        function download() {
-            const link = document.createElement('a');
-            link.download = 'color-grid.png';
-            link.href = canvas.toDataURL();
-            link.click();
-        }
-
-        // Initial generation
-        generate();
+        drawGrid();
     </script>
 </body>
 </html>
